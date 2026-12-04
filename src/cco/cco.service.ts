@@ -1,0 +1,222 @@
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { CreateCcoDto } from './dto/create-cco.dto';
+import { QueryClientesDto } from './dto/query-clientes.dto';
+import { CcoSortField, QueryCcoDto } from './dto/query-cco.dto';
+import { UpdateCcoDetailsDto } from './dto/update-cco-details.dto';
+import { UpdateCcoDto } from './dto/update-cco.dto';
+import { CentroCosto } from './entities/centro-costo.entity';
+import { applyCcoFilters } from './utils/cco-filter.util';
+
+export interface ICcoListItem {
+  cco_id: number;
+  codigo: string;
+  des: string;
+  completo: string | null;
+  cliente: string | null;
+  localidad: string | null;
+  provincia: string | null;
+  empresa_id: number | null;
+  empresa_nombre: string | null;
+  habilitado: boolean;
+}
+
+export interface IPaginatedCcoResponse {
+  items: ICcoListItem[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+const SORT_COLUMN_MAP: Record<CcoSortField, string> = {
+  cco_id: 'cco.cco_id',
+  codigo: 'cco.codigo',
+  des: 'cco.des',
+  completo: 'cco.completo',
+  cliente: 'cco.cliente',
+  localidad: 'cco.localidad',
+  provincia: 'cco.provincia',
+  empresa: 'empresa.nombre',
+  habilitado: 'cco.habilitado',
+};
+
+@Injectable()
+export class CcoService {
+  constructor(
+    @InjectRepository(CentroCosto)
+    private readonly ccoRepo: Repository<CentroCosto>,
+  ) {}
+
+  /** Consulta los centros de costo aplicando filtros combinables, ordenamiento y paginación. */
+  async findAll(query: QueryCcoDto): Promise<IPaginatedCcoResponse> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 25;
+    const sortBy = query.sortBy ?? 'codigo';
+    const sortOrder = query.sortOrder ?? 'ASC';
+
+    const qb = this.ccoRepo
+      .createQueryBuilder('cco')
+      .leftJoinAndSelect('cco.empresa', 'empresa');
+
+    applyCcoFilters(qb, query);
+
+    const sortColumn = SORT_COLUMN_MAP[sortBy] ?? SORT_COLUMN_MAP.codigo;
+    qb.orderBy(sortColumn, sortOrder)
+      .addOrderBy('cco.cco_id', 'ASC')
+      .skip((page - 1) * limit)
+      .take(limit);
+
+    const [rows, total] = await qb.getManyAndCount();
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    return {
+      items: rows.map((row) => this.mapEntityToItem(row)),
+      total,
+      page,
+      limit,
+      totalPages,
+    };
+  }
+
+  /** Devuelve un único centro de costo por su ID interno. */
+  async findOne(ccoId: number): Promise<ICcoListItem> {
+    const row = await this.ccoRepo.findOne({
+      where: { cco_id: ccoId },
+      relations: { empresa: true },
+    });
+
+    if (!row) {
+      throw new NotFoundException(
+        `No se encontro el centro de costo con ID ${ccoId}`,
+      );
+    }
+
+    return this.mapEntityToItem(row);
+  }
+
+  /** Devuelve los nombres de clientes distintos filtrados por búsqueda, empresa y estado para el autocompletado. */
+  async findDistinctClientes(query: QueryClientesDto = {}): Promise<string[]> {
+    const qb = this.ccoRepo
+      .createQueryBuilder('cco')
+      .leftJoin('cco.empresa', 'empresa')
+      .select('DISTINCT TRIM(CAST(cco.cliente AS TEXT))', 'cliente')
+      .where('cco.cliente IS NOT NULL')
+      .andWhere("TRIM(CAST(cco.cliente AS TEXT)) <> ''");
+
+    applyCcoFilters(qb, query, { includeCliente: false });
+
+    const rows = await qb
+      .orderBy('cliente', 'ASC')
+      .getRawMany<{ cliente: string }>();
+
+    return rows.map((row) => row.cliente);
+  }
+
+  /**
+   * Actualiza unicamente los campos editables permitidos:
+   * completo, localidad y provincia, siempre que el CCO se encuentre habilitado.
+   */
+  async updateDetails(
+    ccoId: number,
+    dto: UpdateCcoDetailsDto,
+  ): Promise<ICcoListItem> {
+    const existing = await this.ccoRepo.findOne({ where: { cco_id: ccoId } });
+    if (!existing) {
+      throw new NotFoundException(
+        `No se encontro el centro de costo con ID ${ccoId}`,
+      );
+    }
+
+    if (existing.habilitado === false) {
+      throw new ForbiddenException(
+        `El centro de costo ${ccoId} esta deshabilitado y no se puede modificar`,
+      );
+    }
+
+    if (dto.completo !== undefined) {
+      existing.completo = dto.completo;
+    }
+    if (dto.localidad !== undefined) {
+      existing.localidad = dto.localidad;
+    }
+    if (dto.provincia !== undefined) {
+      existing.provincia = dto.provincia;
+    }
+
+    await this.ccoRepo.save(existing);
+    return this.findOne(ccoId);
+  }
+
+  /**
+   * Crea un nuevo Centro de Costo.
+   * Listo para habilitarse en el controlador cuando se incorpore alta de CCO.
+   */
+  async create(dto: CreateCcoDto): Promise<ICcoListItem> {
+    const entity = this.ccoRepo.create({
+      codigo: dto.codigo.trim(),
+      des: dto.des.trim(),
+      cliente: dto.cliente?.trim() || '',
+      empresa_id: dto.empresa_id ?? 1,
+      habilitado: true,
+    });
+    const saved = await this.ccoRepo.save(entity);
+    return this.findOne(saved.cco_id);
+  }
+
+  /**
+   * Actualiza un Centro de Costo existente (expansion futura),
+   * impidiendo modificaciones si está deshabilitado.
+   */
+  async update(ccoId: number, dto: UpdateCcoDto): Promise<ICcoListItem> {
+    const existing = await this.ccoRepo.findOne({ where: { cco_id: ccoId } });
+    if (!existing) {
+      throw new NotFoundException(
+        `No se encontro el centro de costo con ID ${ccoId}`,
+      );
+    }
+
+    if (existing.habilitado === false) {
+      throw new ForbiddenException(
+        `El centro de costo ${ccoId} esta deshabilitado y no se puede modificar`,
+      );
+    }
+
+    if (dto.codigo !== undefined) {
+      existing.codigo = dto.codigo.trim();
+    }
+    if (dto.des !== undefined) {
+      existing.des = dto.des.trim();
+    }
+    if (dto.cliente !== undefined) {
+      existing.cliente = dto.cliente?.trim() || '';
+    }
+    if (dto.empresa_id !== undefined && dto.empresa_id !== null) {
+      existing.empresa_id = dto.empresa_id;
+    }
+
+    await this.ccoRepo.save(existing);
+    return this.findOne(ccoId);
+  }
+
+  /** Transforma una entidad CentroCosto de TypeORM al formato de respuesta de la API. */
+  private mapEntityToItem(row: CentroCosto): ICcoListItem {
+    return {
+      cco_id: row.cco_id,
+      codigo: String(row.codigo),
+      des: row.des,
+      completo: row.completo ?? null,
+      cliente: row.cliente ?? null,
+      localidad: row.localidad ?? null,
+      provincia: row.provincia ?? null,
+      empresa_id: row.empresa_id ?? null,
+      empresa_nombre: row.empresa?.nombre ?? null,
+      habilitado: row.habilitado ?? true,
+    };
+  }
+}
