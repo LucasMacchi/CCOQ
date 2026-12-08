@@ -114,8 +114,8 @@ export function HeaderBar({
                   health === null
                     ? 'Verificando DB...'
                     : isConnected
-                      ? 'PostgreSQL conectado'
-                      : 'DB desconectada'
+                      ? 'Conectado'
+                      : 'Desconectado'
                 }
                 size="small"
                 variant="outlined"

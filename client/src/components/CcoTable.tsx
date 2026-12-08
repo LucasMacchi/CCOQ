@@ -50,10 +50,10 @@ interface IColumnDef {
 
 const COLUMNS: IColumnDef[] = [
   { id: 'cco_id', label: 'ID', width: 78 },
-  { id: 'codigo', label: 'Codigo', width: 145 },
-  { id: 'des', label: 'Centro de Costo (Nombre y Completo)' },
-  { id: 'cliente', label: 'Cliente', width: '17%' },
-  { id: 'provincia', label: 'Ubicacion', width: '17%' },
+  { id: 'codigo', label: 'Codigo', width: 125 },
+  { id: 'des', label: 'CCO Bejerman (Nombre completo abajo)' },
+  { id: 'cliente', label: 'Cliente', width: '14%' },
+  { id: 'provincia', label: 'Ubicacion', width: '10%' },
   { id: 'empresa', label: 'Empresa', width: '16%' },
   { id: 'habilitado', label: 'Habilitado', width: 132 },
 ];
@@ -89,7 +89,7 @@ export function CcoTable({
         {loading && <LinearProgress color="primary" sx={{ height: 3 }} />}
       </Box>
 
-      <TableContainer sx={{ maxHeight: { xs: 'none', md: '62vh' } }}>
+      <TableContainer sx={{ maxHeight: { xs: 'none', md: '82vh' } }}>
         <Table stickyHeader size="small" aria-label="Listado de centros de costo">
           <TableHead>
             <TableRow>
