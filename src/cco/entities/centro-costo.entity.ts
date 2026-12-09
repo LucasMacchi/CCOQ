@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 import { Empresa } from '../../empresas/entities/empresa.entity';
+import { Servicio } from '../../servicios/entities/servicio.entity';
 
 @Entity({ name: 'glpi_sexp_contrataciones_cco' })
 export class CentroCosto {
@@ -27,6 +28,9 @@ export class CentroCosto {
   @Column({ name: 'completo', type: 'varchar', nullable: true })
   completo!: string | null;
 
+  @Column({ name: 'servicio_id', type: 'integer', nullable: true })
+  servicio_id!: number | null;
+
   @Column({ name: 'localidad', type: 'varchar', nullable: true })
   localidad!: string | null;
 
@@ -42,4 +46,11 @@ export class CentroCosto {
   })
   @JoinColumn({ name: 'empresa_id', referencedColumnName: 'empresa_id' })
   empresa?: Empresa | null;
+
+  @ManyToOne(() => Servicio, (servicio) => servicio.centrosCosto, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'servicio_id', referencedColumnName: 'servicio_id' })
+  servicio?: Servicio | null;
 }

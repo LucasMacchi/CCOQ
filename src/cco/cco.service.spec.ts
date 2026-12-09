@@ -1,6 +1,7 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
+import { Servicio } from '../servicios/entities/servicio.entity';
 import { CcoService } from './cco.service';
 import { CentroCosto } from './entities/centro-costo.entity';
 
@@ -28,6 +29,10 @@ describe('CcoService', () => {
     save: jest.fn(),
   };
 
+  const mockServicioRepo = {
+    findOne: jest.fn(),
+  };
+
   beforeEach(async () => {
     jest.clearAllMocks();
     const module: TestingModule = await Test.createTestingModule({
@@ -37,13 +42,17 @@ describe('CcoService', () => {
           provide: getRepositoryToken(CentroCosto),
           useValue: mockRepo,
         },
+        {
+          provide: getRepositoryToken(Servicio),
+          useValue: mockServicioRepo,
+        },
       ],
     }).compile();
 
     service = module.get<CcoService>(CcoService);
   });
 
-  it('returns paginated CCO items mapped with habilitado and nullable fields', async () => {
+  it('returns paginated CCO items mapped with servicio, habilitado and nullable fields', async () => {
     mockQb.getManyAndCount.mockResolvedValueOnce([
       [
         {
@@ -51,6 +60,8 @@ describe('CcoService', () => {
           codigo: '10001',
           des: 'ESC NORMAL',
           completo: 'ESCUELA NORMAL PAULA DE SARMIENTO',
+          servicio_id: 3,
+          servicio: { servicio_id: 3, nombre: 'LIMPIEZA' },
           cliente: 'MINISTERIO DE EDUCACION',
           localidad: 'San Juan',
           provincia: 'San Juan',
@@ -76,6 +87,10 @@ describe('CcoService', () => {
       'cco.empresa',
       'empresa',
     );
+    expect(mockQb.leftJoinAndSelect).toHaveBeenCalledWith(
+      'cco.servicio',
+      'servicio',
+    );
     expect(mockQb.andWhere).toHaveBeenCalledTimes(2);
     expect(result).toEqual({
       items: [
@@ -84,6 +99,8 @@ describe('CcoService', () => {
           codigo: '10001',
           des: 'ESC NORMAL',
           completo: 'ESCUELA NORMAL PAULA DE SARMIENTO',
+          servicio_id: 3,
+          servicio_nombre: 'LIMPIEZA',
           cliente: 'MINISTERIO DE EDUCACION',
           localidad: 'San Juan',
           provincia: 'San Juan',
@@ -115,16 +132,22 @@ describe('CcoService', () => {
     expect(mockQb.orderBy).toHaveBeenCalledWith('cco.habilitado', 'DESC');
   });
 
-  it('filters distinct clientes by search, empresa_id and mostrarDeshabilitados', async () => {
+  it('filters distinct clientes by search, servicio_id, empresa_id and mostrarDeshabilitados', async () => {
     mockQb.getRawMany.mockResolvedValueOnce([{ cliente: 'CLIENTE A' }]);
 
     const clientes = await service.findDistinctClientes({
       search: 'NORMAL',
+      servicio_id: 3,
       empresa_id: 2,
       mostrarDeshabilitados: false,
     });
 
     expect(mockQb.leftJoin).toHaveBeenCalledWith('cco.empresa', 'empresa');
+    expect(mockQb.leftJoin).toHaveBeenCalledWith('cco.servicio', 'servicio');
+    expect(mockQb.andWhere).toHaveBeenCalledWith(
+      'cco.servicio_id = :servicioId',
+      { servicioId: 3 },
+    );
     expect(mockQb.andWhere).toHaveBeenCalledWith(
       'cco.empresa_id = :empresaId',
       { empresaId: 2 },
@@ -136,12 +159,28 @@ describe('CcoService', () => {
     expect(clientes).toEqual(['CLIENTE A']);
   });
 
-  it('updates only completo, localidad and provincia in updateDetails', async () => {
+  it('filters and sorts by servicio_id and servicio.nombre', async () => {
+    mockQb.getManyAndCount.mockResolvedValueOnce([[], 0]);
+    await service.findAll({
+      servicio_id: 4,
+      sortBy: 'servicio',
+      sortOrder: 'ASC',
+    });
+
+    expect(mockQb.andWhere).toHaveBeenCalledWith(
+      'cco.servicio_id = :servicioId',
+      { servicioId: 4 },
+    );
+    expect(mockQb.orderBy).toHaveBeenCalledWith('servicio.nombre', 'ASC');
+  });
+
+  it('updates completo, servicio_id, localidad and provincia in updateDetails', async () => {
     const existing = {
       cco_id: 7,
       codigo: '10001',
       des: 'ESC NORMAL',
       completo: null,
+      servicio_id: null,
       cliente: 'MINISTERIO DE EDUCACION',
       localidad: null,
       provincia: null,
@@ -149,11 +188,17 @@ describe('CcoService', () => {
       habilitado: true,
     };
 
+    mockServicioRepo.findOne.mockResolvedValueOnce({
+      servicio_id: 5,
+      nombre: 'Limpieza Integral',
+    });
     mockRepo.findOne
       .mockResolvedValueOnce({ ...existing })
       .mockResolvedValueOnce({
         ...existing,
         completo: 'Escuela Normal Completa',
+        servicio_id: 5,
+        servicio: { servicio_id: 5, nombre: 'Limpieza Integral' },
         localidad: 'Corrientes',
         provincia: 'Corrientes',
         empresa: { empresa_id: 1, nombre: 'SOLUCIONES Y SERVICIOS' },
@@ -162,6 +207,7 @@ describe('CcoService', () => {
 
     const updated = await service.updateDetails(7, {
       completo: 'Escuela Normal Completa',
+      servicio_id: 5,
       localidad: 'Corrientes',
       provincia: 'Corrientes',
     });
@@ -172,12 +218,28 @@ describe('CcoService', () => {
         codigo: '10001',
         des: 'ESC NORMAL',
         completo: 'Escuela Normal Completa',
+        servicio_id: 5,
         localidad: 'Corrientes',
         provincia: 'Corrientes',
       }),
     );
     expect(updated.completo).toBe('Escuela Normal Completa');
+    expect(updated.servicio_id).toBe(5);
+    expect(updated.servicio_nombre).toBe('Limpieza Integral');
     expect(updated.provincia).toBe('Corrientes');
+  });
+
+  it('throws NotFoundException when servicio_id does not exist in updateDetails', async () => {
+    mockRepo.findOne.mockResolvedValueOnce({
+      cco_id: 7,
+      habilitado: true,
+    });
+    mockServicioRepo.findOne.mockResolvedValueOnce(null);
+
+    await expect(
+      service.updateDetails(7, { servicio_id: 999 }),
+    ).rejects.toThrow(NotFoundException);
+    expect(mockRepo.save).not.toHaveBeenCalled();
   });
 
   it('throws ForbiddenException when trying to update a disabled CCO', async () => {

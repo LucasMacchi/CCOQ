@@ -15,6 +15,7 @@ export const CCO_SORT_FIELDS = [
   'codigo',
   'des',
   'completo',
+  'servicio',
   'cliente',
   'localidad',
   'provincia',
@@ -39,6 +40,12 @@ export class QueryCcoDto {
   @IsOptional()
   @IsString()
   des?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  servicio_id?: number;
 
   @IsOptional()
   @IsString()

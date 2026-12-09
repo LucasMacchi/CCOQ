@@ -32,4 +32,7 @@ export class Usuario {
 
   @Column({ name: 'moderador', type: 'boolean' })
   moderador!: boolean;
+
+  @Column({ name: 'cco', type: 'boolean', default: false })
+  cco!: boolean;
 }

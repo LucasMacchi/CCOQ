@@ -22,6 +22,12 @@ export class QueryClientesDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
+  servicio_id?: number;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
   empresa_id?: number;
 
   @IsOptional()

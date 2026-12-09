@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { Servicio } from '../servicios/entities/servicio.entity';
 import { CreateCcoDto } from './dto/create-cco.dto';
 import { QueryClientesDto } from './dto/query-clientes.dto';
 import { CcoSortField, QueryCcoDto } from './dto/query-cco.dto';
@@ -18,6 +19,8 @@ export interface ICcoListItem {
   codigo: string;
   des: string;
   completo: string | null;
+  servicio_id: number | null;
+  servicio_nombre: string | null;
   cliente: string | null;
   localidad: string | null;
   provincia: string | null;
@@ -39,6 +42,7 @@ const SORT_COLUMN_MAP: Record<CcoSortField, string> = {
   codigo: 'cco.codigo',
   des: 'cco.des',
   completo: 'cco.completo',
+  servicio: 'servicio.nombre',
   cliente: 'cco.cliente',
   localidad: 'cco.localidad',
   provincia: 'cco.provincia',
@@ -51,6 +55,8 @@ export class CcoService {
   constructor(
     @InjectRepository(CentroCosto)
     private readonly ccoRepo: Repository<CentroCosto>,
+    @InjectRepository(Servicio)
+    private readonly servicioRepo: Repository<Servicio>,
   ) {}
 
   /** Consulta los centros de costo aplicando filtros combinables, ordenamiento y paginación. */
@@ -62,7 +68,8 @@ export class CcoService {
 
     const qb = this.ccoRepo
       .createQueryBuilder('cco')
-      .leftJoinAndSelect('cco.empresa', 'empresa');
+      .leftJoinAndSelect('cco.empresa', 'empresa')
+      .leftJoinAndSelect('cco.servicio', 'servicio');
 
     applyCcoFilters(qb, query);
 
@@ -88,7 +95,7 @@ export class CcoService {
   async findOne(ccoId: number): Promise<ICcoListItem> {
     const row = await this.ccoRepo.findOne({
       where: { cco_id: ccoId },
-      relations: { empresa: true },
+      relations: { empresa: true, servicio: true },
     });
 
     if (!row) {
@@ -100,11 +107,12 @@ export class CcoService {
     return this.mapEntityToItem(row);
   }
 
-  /** Devuelve los nombres de clientes distintos filtrados por búsqueda, empresa y estado para el autocompletado. */
+  /** Devuelve los nombres de clientes distintos filtrados por búsqueda, servicio, empresa y estado para el autocompletado. */
   async findDistinctClientes(query: QueryClientesDto = {}): Promise<string[]> {
     const qb = this.ccoRepo
       .createQueryBuilder('cco')
       .leftJoin('cco.empresa', 'empresa')
+      .leftJoin('cco.servicio', 'servicio')
       .select('DISTINCT TRIM(CAST(cco.cliente AS TEXT))', 'cliente')
       .where('cco.cliente IS NOT NULL')
       .andWhere("TRIM(CAST(cco.cliente AS TEXT)) <> ''");
@@ -120,7 +128,7 @@ export class CcoService {
 
   /**
    * Actualiza unicamente los campos editables permitidos:
-   * completo, localidad y provincia, siempre que el CCO se encuentre habilitado.
+   * completo, servicio_id, localidad y provincia, siempre que el CCO se encuentre habilitado.
    */
   async updateDetails(
     ccoId: number,
@@ -137,6 +145,20 @@ export class CcoService {
       throw new ForbiddenException(
         `El centro de costo ${ccoId} esta deshabilitado y no se puede modificar`,
       );
+    }
+
+    if (dto.servicio_id !== undefined) {
+      if (dto.servicio_id !== null) {
+        const servicioExists = await this.servicioRepo.findOne({
+          where: { servicio_id: dto.servicio_id },
+        });
+        if (!servicioExists) {
+          throw new NotFoundException(
+            `No se encontro el servicio con ID ${dto.servicio_id}`,
+          );
+        }
+      }
+      existing.servicio_id = dto.servicio_id;
     }
 
     if (dto.completo !== undefined) {
@@ -211,6 +233,8 @@ export class CcoService {
       codigo: String(row.codigo),
       des: row.des,
       completo: row.completo ?? null,
+      servicio_id: row.servicio_id ?? null,
+      servicio_nombre: row.servicio?.nombre ?? null,
       cliente: row.cliente ?? null,
       localidad: row.localidad ?? null,
       provincia: row.provincia ?? null,

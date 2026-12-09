@@ -67,7 +67,7 @@ export class AuthService {
 
   /**
    * Valida correo y contraseña contra `glpi_sexp_users`, verifica que el usuario
-   * esté activo (`activated = true`) y emite un token temporal firmado.
+   * esté activo (`activated = true`) y habilitado para CCO (`cco = true`), y emite un token temporal firmado.
    */
   async login(dto: LoginDto): Promise<ILoginResponse> {
     const email = dto.email.trim().toLowerCase();
@@ -85,6 +85,12 @@ export class AuthService {
     if (!user.activated) {
       throw new ForbiddenException(
         'El usuario no se encuentra activo para modificar centros de costo',
+      );
+    }
+
+    if (!user.cco) {
+      throw new ForbiddenException(
+        'El usuario no tiene permisos para modificar centros de costo',
       );
     }
 
@@ -149,9 +155,9 @@ export class AuthService {
       where: { user_id: payload.sub },
     });
 
-    if (!user || !user.activated) {
+    if (!user || !user.activated || !user.cco) {
       throw new UnauthorizedException(
-        'El usuario ya no se encuentra activo para editar',
+        'El usuario ya no cuenta con permisos activos para editar',
       );
     }
 

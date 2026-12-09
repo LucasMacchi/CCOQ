@@ -9,6 +9,7 @@ import { CcoModule } from './cco/cco.module';
 import { buildDatabaseConfig } from './config/database.config';
 import { EmpresasModule } from './empresas/empresas.module';
 import { HealthController } from './health/health.controller';
+import { ServiciosModule } from './servicios/servicios.module';
 
 const clientDistPath = join(__dirname, '..', 'client', 'dist');
 const staticImports = existsSync(clientDistPath)
@@ -34,6 +35,7 @@ const staticImports = existsSync(clientDistPath)
     AuthModule,
     CcoModule,
     EmpresasModule,
+    ServiciosModule,
   ],
   controllers: [HealthController],
 })

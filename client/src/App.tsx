@@ -29,6 +29,7 @@ import {
   fetchCurrentEditUser,
   fetchEmpresas,
   fetchHealth,
+  fetchServicios,
 } from './services/ccoApi';
 import { brandColors } from './theme';
 import {
@@ -38,11 +39,13 @@ import {
   CcoSortField,
   IEmpresa,
   IHealthStatus,
+  IServicio,
   SortOrder,
 } from './types/cco';
 
 const INITIAL_FILTERS: ICcoFilters = {
   search: '',
+  servicio_id: '',
   cliente: '',
   empresa_id: '',
   mostrarDeshabilitados: false,
@@ -65,6 +68,11 @@ export function App() {
   const [empresas, setEmpresas] = useState<IEmpresa[]>([]);
   const [empresaCatalog, setEmpresaCatalog] = useState<Record<number, IEmpresa>>({});
   const [clientes, setClientes] = useState<string[]>([]);
+  const [servicios, setServicios] = useState<IServicio[]>([]);
+  const [servicioCatalogMap, setServicioCatalogMap] = useState<
+    Record<number, IServicio>
+  >({});
+  const [serviciosCatalogo, setServiciosCatalogo] = useState<IServicio[]>([]);
   const [health, setHealth] = useState<IHealthStatus | null>(null);
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -80,6 +88,7 @@ export function App() {
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (filters.search.trim()) count++;
+    if (filters.servicio_id !== '') count++;
     if (filters.cliente.trim()) count++;
     if (filters.empresa_id !== '') count++;
     if (filters.mostrarDeshabilitados) count++;
@@ -127,17 +136,45 @@ export function App() {
     return () => controller.abort();
   }, []);
 
-  /** Recarga las opciones de empresas y clientes según los filtros activos (concatenación cruzada). */
+  /** Carga el catálogo completo de servicios disponibles para asignación en edición. */
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchServicios({ all: true }, controller.signal)
+      .then((data) => {
+        setServiciosCatalogo(data);
+        setServicioCatalogMap((prev) => {
+          const next = { ...prev };
+          for (const serv of data) {
+            next[serv.servicio_id] = serv;
+          }
+          return next;
+        });
+      })
+      .catch((err) => {
+        if ((err as Error).name === 'AbortError') return;
+      });
+    return () => controller.abort();
+  }, [reloadNonce]);
+
+  /** Recarga las opciones de empresas, clientes y servicios según los filtros activos (concatenación cruzada). */
   useEffect(() => {
     const controller = new AbortController();
 
     const empresasParams = {
       search: debouncedFilters.search || undefined,
+      servicio_id: debouncedFilters.servicio_id || undefined,
       cliente: debouncedFilters.cliente || undefined,
       mostrarDeshabilitados: debouncedFilters.mostrarDeshabilitados,
     };
     const clientesParams = {
       search: debouncedFilters.search || undefined,
+      servicio_id: debouncedFilters.servicio_id || undefined,
+      empresa_id: debouncedFilters.empresa_id || undefined,
+      mostrarDeshabilitados: debouncedFilters.mostrarDeshabilitados,
+    };
+    const serviciosParams = {
+      search: debouncedFilters.search || undefined,
+      cliente: debouncedFilters.cliente || undefined,
       empresa_id: debouncedFilters.empresa_id || undefined,
       mostrarDeshabilitados: debouncedFilters.mostrarDeshabilitados,
     };
@@ -145,8 +182,9 @@ export function App() {
     Promise.all([
       fetchEmpresas(empresasParams, controller.signal),
       fetchClientes(clientesParams, controller.signal),
+      fetchServicios(serviciosParams, controller.signal),
     ])
-      .then(([empresasData, clientesData]) => {
+      .then(([empresasData, clientesData, serviciosData]) => {
         setEmpresas(empresasData);
         setEmpresaCatalog((prev) => {
           const next = { ...prev };
@@ -156,6 +194,14 @@ export function App() {
           return next;
         });
         setClientes(clientesData);
+        setServicios(serviciosData);
+        setServicioCatalogMap((prev) => {
+          const next = { ...prev };
+          for (const serv of serviciosData) {
+            next[serv.servicio_id] = serv;
+          }
+          return next;
+        });
       })
       .catch((err) => {
         if ((err as Error).name === 'AbortError') return;
@@ -346,6 +392,12 @@ export function App() {
                 : undefined
             }
             clientes={clientes}
+            servicios={servicios}
+            selectedServicioFallback={
+              filters.servicio_id !== ''
+                ? servicioCatalogMap[filters.servicio_id]
+                : undefined
+            }
             activeFilterCount={activeFilterCount}
             onChange={handleFilterChange}
             onReset={handleResetFilters}
@@ -403,6 +455,7 @@ export function App() {
 
       <CcoEditDialog
         item={editingItem}
+        serviciosCatalogo={serviciosCatalogo}
         authSession={authSession}
         onAuthenticated={handleAuthenticated}
         onLogout={handleLogout}

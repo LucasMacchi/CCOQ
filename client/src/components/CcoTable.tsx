@@ -49,13 +49,14 @@ interface IColumnDef {
 }
 
 const COLUMNS: IColumnDef[] = [
-  { id: 'cco_id', label: 'ID', width: 78 },
-  { id: 'codigo', label: 'Codigo', width: 125 },
+  { id: 'cco_id', label: 'ID', width: 72 },
+  { id: 'codigo', label: 'Codigo', width: 120 },
   { id: 'des', label: 'CCO Bejerman (Nombre completo abajo)' },
-  { id: 'cliente', label: 'Cliente', width: '14%' },
+  { id: 'servicio', label: 'Servicio', width: '13%' },
+  { id: 'cliente', label: 'Cliente', width: '13%' },
   { id: 'provincia', label: 'Ubicacion', width: '10%' },
-  { id: 'empresa', label: 'Empresa', width: '16%' },
-  { id: 'habilitado', label: 'Habilitado', width: 132 },
+  { id: 'empresa', label: 'Empresa', width: '14%' },
+  { id: 'habilitado', label: 'Habilitado', width: 125 },
 ];
 
 /** Paleta rojo claro para filas de centros de costo deshabilitados. */
@@ -125,7 +126,7 @@ export function CcoTable({
           <TableBody>
             {items.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} align="center" sx={{ py: 7 }}>
+                <TableCell colSpan={9} align="center" sx={{ py: 7 }}>
                   <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                     {loading
                       ? 'Cargando centros de costo...'
@@ -235,6 +236,23 @@ export function CcoTable({
                           </Typography>
                         )}
                       </Box>
+                    </TableCell>
+
+                    <TableCell>
+                      {row.servicio_nombre ? (
+                        <Typography
+                          variant="body2"
+                          sx={{
+                            color: isDisabled ? DISABLED_TEXT_COLOR : undefined,
+                          }}
+                        >
+                          {row.servicio_nombre}
+                        </Typography>
+                      ) : (
+                        <Typography variant="body2" color="text.disabled">
+                          —
+                        </Typography>
+                      )}
                     </TableCell>
 
                     <TableCell>
@@ -361,7 +379,7 @@ export function CcoTable({
                           title={
                             isDisabled
                               ? 'CCO deshabilitado — no se puede modificar'
-                              : 'Editar completo, localidad y provincia'
+                              : 'Editar completo, servicio, localidad y provincia'
                           }
                         >
                           <span>

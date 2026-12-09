@@ -54,6 +54,7 @@ describe('AuthService', () => {
       activated: true,
       admin: false,
       moderador: false,
+      cco: true,
       password: 'clave-valida-test',
       date_activated: null,
     };
@@ -99,6 +100,7 @@ describe('AuthService', () => {
       user_id: 3,
       email: 'inactivo@empresa.test',
       activated: false,
+      cco: true,
       password: 'clave-valida-test',
     });
 
@@ -108,6 +110,50 @@ describe('AuthService', () => {
         password: 'clave-valida-test',
       }),
     ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects login when the user does not have cco permission (cco = false)', async () => {
+    mockQb.getOne.mockResolvedValueOnce({
+      user_id: 4,
+      email: 'sinpermiso@empresa.test',
+      activated: true,
+      cco: false,
+      password: 'clave-valida-test',
+    });
+
+    await expect(
+      service.login({
+        email: 'sinpermiso@empresa.test',
+        password: 'clave-valida-test',
+      }),
+    ).rejects.toThrow(ForbiddenException);
+  });
+
+  it('rejects verifyToken if cco permission was revoked', async () => {
+    const userWithPermission = {
+      user_id: 5,
+      first_name: 'Usuario',
+      last_name: 'Cco',
+      email: 'permiso@empresa.test',
+      activated: true,
+      cco: true,
+      password: 'clave-valida-test',
+    };
+    mockQb.getOne.mockResolvedValueOnce(userWithPermission);
+
+    const session = await service.login({
+      email: 'permiso@empresa.test',
+      password: 'clave-valida-test',
+    });
+
+    mockRepo.findOne.mockResolvedValueOnce({
+      ...userWithPermission,
+      cco: false,
+    });
+
+    await expect(service.verifyToken(session.token)).rejects.toThrow(
+      UnauthorizedException,
+    );
   });
 
   it('rejects tampered tokens in verifyToken', async () => {
