@@ -31,13 +31,14 @@ import {
   updateCcoDetails,
 } from '../services/ccoApi';
 import { brandColors } from '../theme';
-import { IAuthSession, ICcoItem } from '../types/cco';
+import { IAuthSession, ICcoItem, IServicio } from '../types/cco';
 
 const LOCALIDADES_BY_PROVINCIA = argentinaLocalidades as Record<string, string[]>;
 const PROVINCIAS_ARGENTINA = Object.keys(LOCALIDADES_BY_PROVINCIA);
 
 interface ICcoEditDialogProps {
   item: ICcoItem | null;
+  serviciosCatalogo: IServicio[];
   authSession: IAuthSession | null;
   onAuthenticated: (session: IAuthSession) => void;
   onLogout: () => void;
@@ -61,6 +62,7 @@ function hasActiveSession(session: IAuthSession | null): session is IAuthSession
  */
 export function CcoEditDialog({
   item,
+  serviciosCatalogo,
   authSession,
   onAuthenticated,
   onLogout,
@@ -74,6 +76,7 @@ export function CcoEditDialog({
   const [authError, setAuthError] = useState<string | null>(null);
 
   const [completo, setCompleto] = useState<string>('');
+  const [servicioId, setServicioId] = useState<number | null>(null);
   const [provincia, setProvincia] = useState<string | null>(null);
   const [localidad, setLocalidad] = useState<string | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
@@ -85,6 +88,7 @@ export function CcoEditDialog({
   useEffect(() => {
     if (item) {
       setCompleto(item.completo ?? '');
+      setServicioId(item.servicio_id ?? null);
       setProvincia(item.provincia ?? null);
       setLocalidad(item.localidad ?? null);
       setError(null);
@@ -95,6 +99,28 @@ export function CcoEditDialog({
       setAuthenticating(false);
     }
   }, [item]);
+
+  const selectedServicioOption = useMemo(() => {
+    if (servicioId === null) return null;
+    return (
+      serviciosCatalogo.find((serv) => serv.servicio_id === servicioId) ??
+      (item && item.servicio_id === servicioId && item.servicio_nombre
+        ? { servicio_id: servicioId, nombre: item.servicio_nombre }
+        : { servicio_id: servicioId, nombre: `Servicio #${servicioId}` })
+    );
+  }, [servicioId, serviciosCatalogo, item]);
+
+  const serviciosOptions = useMemo(() => {
+    if (
+      selectedServicioOption &&
+      !serviciosCatalogo.some(
+        (serv) => serv.servicio_id === selectedServicioOption.servicio_id,
+      )
+    ) {
+      return [selectedServicioOption, ...serviciosCatalogo];
+    }
+    return serviciosCatalogo;
+  }, [selectedServicioOption, serviciosCatalogo]);
 
   const provinciasOptions = useMemo(() => {
     if (provincia && !PROVINCIAS_ARGENTINA.includes(provincia)) {
@@ -169,6 +195,7 @@ export function CcoEditDialog({
         item.cco_id,
         {
           completo: completo.trim() ? completo.trim() : null,
+          servicio_id: servicioId,
           provincia: provincia?.trim() ? provincia.trim() : null,
           localidad: localidad?.trim() ? localidad.trim() : null,
         },
@@ -401,6 +428,28 @@ export function CcoEditDialog({
                     minRows={2}
                     maxRows={4}
                     helperText="Podes dejarlo vacio para limpiarlo."
+                  />
+
+                  <Autocomplete
+                    options={serviciosOptions}
+                    value={selectedServicioOption}
+                    getOptionLabel={(option) => option.nombre}
+                    isOptionEqualToValue={(a, b) =>
+                      a.servicio_id === b.servicio_id
+                    }
+                    onChange={(_, value) =>
+                      setServicioId(value ? value.servicio_id : null)
+                    }
+                    disabled={isDisabled}
+                    noOptionsText="No hay servicios disponibles"
+                    renderInput={(params) => (
+                      <TextField
+                        {...params}
+                        label="Servicio"
+                        placeholder="Seleccionar servicio..."
+                        helperText="Podes asignar, cambiar o dejar sin servicio."
+                      />
+                    )}
                   />
 
                   <Autocomplete

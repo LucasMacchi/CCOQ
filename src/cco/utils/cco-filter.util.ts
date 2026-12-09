@@ -7,6 +7,7 @@ export interface ICcoFilterParams {
   search?: string;
   codigo?: string;
   des?: string;
+  servicio_id?: number;
   cliente?: string;
   empresa_id?: number;
   mostrarDeshabilitados?: boolean;
@@ -16,6 +17,7 @@ export interface ICcoFilterParams {
  * Opciones para controlar qué filtros se aplican en una consulta compartida.
  */
 export interface ICcoFilterOptions {
+  includeServicio?: boolean;
   includeCliente?: boolean;
   includeEmpresa?: boolean;
 }
@@ -43,7 +45,11 @@ export function applyCcoFilters(
   filters: ICcoFilterParams,
   options: ICcoFilterOptions = {},
 ): void {
-  const { includeCliente = true, includeEmpresa = true } = options;
+  const {
+    includeServicio = true,
+    includeCliente = true,
+    includeEmpresa = true,
+  } = options;
 
   const search = filters.search?.trim();
   if (search) {
@@ -62,6 +68,10 @@ export function applyCcoFilters(
             })
             .orWhere(
               `COALESCE(CAST(cco.completo AS TEXT), '') ILIKE :${paramName}`,
+              { [paramName]: pattern },
+            )
+            .orWhere(
+              `COALESCE(CAST(servicio.nombre AS TEXT), '') ILIKE :${paramName}`,
               { [paramName]: pattern },
             )
             .orWhere(
@@ -96,6 +106,12 @@ export function applyCcoFilters(
   if (des) {
     qb.andWhere('CAST(cco.des AS TEXT) ILIKE :des', {
       des: `%${des}%`,
+    });
+  }
+
+  if (includeServicio && filters.servicio_id !== undefined) {
+    qb.andWhere('cco.servicio_id = :servicioId', {
+      servicioId: filters.servicio_id,
     });
   }
 

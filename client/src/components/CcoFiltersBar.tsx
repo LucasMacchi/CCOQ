@@ -22,26 +22,30 @@ import {
   Typography,
 } from '@mui/material';
 import { brandColors } from '../theme';
-import { ICcoFilters, IEmpresa } from '../types/cco';
+import { ICcoFilters, IEmpresa, IServicio } from '../types/cco';
 
 interface ICcoFiltersBarProps {
   filters: ICcoFilters;
   empresas: IEmpresa[];
   selectedEmpresaFallback?: IEmpresa;
   clientes: string[];
+  servicios: IServicio[];
+  selectedServicioFallback?: IServicio;
   activeFilterCount: number;
   onChange: <K extends keyof ICcoFilters>(key: K, value: ICcoFilters[K]) => void;
   onReset: () => void;
 }
 
 /**
- * Barra de filtros combinables para buscar centros de costo por texto general, cliente, empresa y estado.
+ * Barra de filtros combinables para buscar centros de costo por texto general, servicio, cliente, empresa y estado.
  */
 export function CcoFiltersBar({
   filters,
   empresas,
   selectedEmpresaFallback,
   clientes,
+  servicios,
+  selectedServicioFallback,
   activeFilterCount,
   onChange,
   onReset,
@@ -49,6 +53,10 @@ export function CcoFiltersBar({
   const hasMissingSelectedEmpresa =
     filters.empresa_id !== '' &&
     !empresas.some((emp) => emp.empresa_id === filters.empresa_id);
+
+  const hasMissingSelectedServicio =
+    filters.servicio_id !== '' &&
+    !servicios.some((serv) => serv.servicio_id === filters.servicio_id);
 
   return (
     <Paper sx={{ p: { xs: 2, sm: 2.5 } }}>
@@ -88,12 +96,12 @@ export function CcoFiltersBar({
       </Stack>
 
       <Grid2 container spacing={2}>
-        <Grid2 size={{ xs: 12, md: 6 }}>
+        <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>
           <TextField
             fullWidth
             size="small"
             label="Busqueda general"
-            placeholder="Codigo, nombre, completo, cliente, localidad, provincia o empresa..."
+            placeholder="Codigo, nombre, completo, servicio, cliente, ubicacion o empresa..."
             value={filters.search}
             onChange={(e) => onChange('search', e.target.value)}
             slotProps={{
@@ -117,6 +125,39 @@ export function CcoFiltersBar({
               },
             }}
           />
+        </Grid2>
+
+        <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>
+          <FormControl fullWidth size="small">
+            <InputLabel id="servicio-filter-label">Servicio</InputLabel>
+            <Select
+              labelId="servicio-filter-label"
+              label="Servicio"
+              value={filters.servicio_id}
+              onChange={(e) => {
+                const raw = e.target.value;
+                onChange('servicio_id', raw === '' ? '' : Number(raw));
+              }}
+            >
+              <MenuItem value="">
+                <Box component="span" sx={{ color: 'text.secondary' }}>
+                  Todos los servicios
+                </Box>
+              </MenuItem>
+              {hasMissingSelectedServicio && (
+                <MenuItem value={filters.servicio_id}>
+                  {selectedServicioFallback?.nombre ??
+                    `Servicio #${filters.servicio_id}`}{' '}
+                  (sin coincidencias)
+                </MenuItem>
+              )}
+              {servicios.map((serv) => (
+                <MenuItem key={serv.servicio_id} value={serv.servicio_id}>
+                  {serv.nombre}
+                </MenuItem>
+              ))}
+            </Select>
+          </FormControl>
         </Grid2>
 
         <Grid2 size={{ xs: 12, sm: 6, md: 3 }}>

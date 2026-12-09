@@ -3,11 +3,19 @@ export interface IEmpresa {
   nombre: string;
 }
 
+/** Servicio disponible en la tabla `public.glpi_sexp_ccoq_servicio`. */
+export interface IServicio {
+  servicio_id: number;
+  nombre: string;
+}
+
 export interface ICcoItem {
   cco_id: number;
   codigo: string;
   des: string;
   completo: string | null;
+  servicio_id: number | null;
+  servicio_nombre: string | null;
   cliente: string | null;
   localidad: string | null;
   provincia: string | null;
@@ -21,6 +29,7 @@ export type CcoSortField =
   | 'codigo'
   | 'des'
   | 'completo'
+  | 'servicio'
   | 'cliente'
   | 'localidad'
   | 'provincia'
@@ -31,6 +40,7 @@ export type SortOrder = 'ASC' | 'DESC';
 
 export interface ICcoFilters {
   search: string;
+  servicio_id: number | '';
   cliente: string;
   empresa_id: number | '';
   mostrarDeshabilitados: boolean;
@@ -60,6 +70,7 @@ export interface IHealthStatus {
 /** Campos editables permitidos para un CCO existente. */
 export interface ICcoEditableDetails {
   completo: string | null;
+  servicio_id: number | null;
   localidad: string | null;
   provincia: string | null;
 }

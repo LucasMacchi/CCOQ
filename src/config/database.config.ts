@@ -3,6 +3,7 @@ import { TypeOrmModuleOptions } from '@nestjs/typeorm';
 import { Usuario } from '../auth/entities/usuario.entity';
 import { CentroCosto } from '../cco/entities/centro-costo.entity';
 import { Empresa } from '../empresas/entities/empresa.entity';
+import { Servicio } from '../servicios/entities/servicio.entity';
 
 /**
  * Construye la configuración de PostgreSQL para TypeORM soportando tanto
@@ -23,7 +24,7 @@ export function buildDatabaseConfig(
   const baseConfig: TypeOrmModuleOptions = {
     type: 'postgres',
     schema,
-    entities: [CentroCosto, Empresa, Usuario],
+    entities: [CentroCosto, Empresa, Servicio, Usuario],
     synchronize: false,
     logging:
       configService.get<string>('NODE_ENV') === 'development'

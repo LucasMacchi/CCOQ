@@ -25,6 +25,7 @@ export class EmpresasService {
         .subQuery()
         .select('1')
         .from(CentroCosto, 'cco')
+        .leftJoin('cco.servicio', 'servicio')
         .where('cco.empresa_id = empresa.empresa_id');
 
       applyCcoFilters(subQuery, query, { includeEmpresa: false });

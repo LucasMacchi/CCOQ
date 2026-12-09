@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, MaxLength, Min } from 'class-validator';
 
 /**
  * Normaliza un valor de texto opcional recortando espacios y convirtiendo cadenas vacías en null.
@@ -15,8 +15,17 @@ function normalizeNullableText(value: unknown): string | null | undefined {
 }
 
 /**
- * DTO restringido exclusivamente a los tres campos editables del CCO:
- * completo, localidad y provincia.
+ * Normaliza un identificador numérico opcional permitiendo null para limpiar la relación.
+ */
+function normalizeNullableId(value: unknown): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  return Number(value);
+}
+
+/**
+ * DTO restringido exclusivamente a los campos editables del CCO:
+ * completo, servicio_id, localidad y provincia.
  */
 export class UpdateCcoDetailsDto {
   @IsOptional()
@@ -24,6 +33,12 @@ export class UpdateCcoDetailsDto {
   @IsString()
   @MaxLength(500)
   completo?: string | null;
+
+  @IsOptional()
+  @Transform(({ value }) => normalizeNullableId(value))
+  @IsInt()
+  @Min(1)
+  servicio_id?: number | null;
 
   @IsOptional()
   @Transform(({ value }) => normalizeNullableText(value))

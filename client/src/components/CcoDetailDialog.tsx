@@ -148,6 +148,20 @@ export function CcoDetailDialog({
                 </Typography>
               </Box>
 
+              <Box>
+                <Typography variant="caption" color="text.secondary">
+                  Servicio
+                </Typography>
+                <Typography
+                  variant="body1"
+                  fontWeight={500}
+                  color={item.servicio_nombre ? 'text.primary' : 'text.disabled'}
+                  sx={{ mt: 0.25 }}
+                >
+                  {item.servicio_nombre || 'Sin especificar'}
+                </Typography>
+              </Box>
+
               <Divider />
 
               <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>

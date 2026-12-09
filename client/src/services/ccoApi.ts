@@ -8,6 +8,7 @@ import {
   IHealthStatus,
   ILoginCredentials,
   IPaginatedCcoResponse,
+  IServicio,
 } from '../types/cco';
 
 const API_BASE = '/api';
@@ -58,6 +59,9 @@ export async function fetchCcos(
   const searchParams = new URLSearchParams();
 
   if (params.search?.trim()) searchParams.set('search', params.search.trim());
+  if (params.servicio_id !== undefined && params.servicio_id !== '') {
+    searchParams.set('servicio_id', String(params.servicio_id));
+  }
   if (params.cliente?.trim()) searchParams.set('cliente', params.cliente.trim());
   if (params.empresa_id !== undefined && params.empresa_id !== '') {
     searchParams.set('empresa_id', String(params.empresa_id));
@@ -135,10 +139,39 @@ export async function updateCcoDetails(
 }
 
 /**
+ * Construye una cadena de consulta URL a partir de parámetros de filtro de CCO.
+ */
+function buildFilterQuery(params: Partial<ICcoQueryParams>): string {
+  const searchParams = new URLSearchParams();
+
+  if (params.search?.trim()) searchParams.set('search', params.search.trim());
+  if (params.servicio_id !== undefined && params.servicio_id !== '') {
+    searchParams.set('servicio_id', String(params.servicio_id));
+  }
+  if (params.cliente?.trim()) searchParams.set('cliente', params.cliente.trim());
+  if (params.empresa_id !== undefined && params.empresa_id !== '') {
+    searchParams.set('empresa_id', String(params.empresa_id));
+  }
+  if (params.mostrarDeshabilitados !== undefined) {
+    searchParams.set(
+      'mostrarDeshabilitados',
+      String(params.mostrarDeshabilitados),
+    );
+  }
+  if (params.sortBy) searchParams.set('sortBy', params.sortBy);
+  if (params.sortOrder) searchParams.set('sortOrder', params.sortOrder);
+  if (params.page) searchParams.set('page', String(params.page));
+  if (params.limit) searchParams.set('limit', String(params.limit));
+
+  return searchParams.toString();
+}
+
+/**
  * Parámetros opcionales para filtrar las empresas según los filtros activos del usuario.
  */
 export interface IFetchEmpresasParams {
   search?: string;
+  servicio_id?: number | '';
   cliente?: string;
   mostrarDeshabilitados?: boolean;
 }
@@ -150,16 +183,7 @@ export async function fetchEmpresas(
   params: IFetchEmpresasParams = {},
   signal?: AbortSignal,
 ): Promise<IEmpresa[]> {
-  const searchParams = new URLSearchParams();
-  if (params.search?.trim()) searchParams.set('search', params.search.trim());
-  if (params.cliente?.trim()) searchParams.set('cliente', params.cliente.trim());
-  if (params.mostrarDeshabilitados !== undefined) {
-    searchParams.set(
-      'mostrarDeshabilitados',
-      String(params.mostrarDeshabilitados),
-    );
-  }
-  const query = searchParams.toString();
+  const query = buildFilterQuery(params);
   return requestJson<IEmpresa[]>(
     `${API_BASE}/empresas${query ? `?${query}` : ''}`,
     { signal },
@@ -171,6 +195,7 @@ export async function fetchEmpresas(
  */
 export interface IFetchClientesParams {
   search?: string;
+  servicio_id?: number | '';
   empresa_id?: number | '';
   mostrarDeshabilitados?: boolean;
 }
@@ -182,20 +207,37 @@ export async function fetchClientes(
   params: IFetchClientesParams = {},
   signal?: AbortSignal,
 ): Promise<string[]> {
-  const searchParams = new URLSearchParams();
-  if (params.search?.trim()) searchParams.set('search', params.search.trim());
-  if (params.empresa_id !== undefined && params.empresa_id !== '') {
-    searchParams.set('empresa_id', String(params.empresa_id));
-  }
-  if (params.mostrarDeshabilitados !== undefined) {
-    searchParams.set(
-      'mostrarDeshabilitados',
-      String(params.mostrarDeshabilitados),
-    );
-  }
-  const query = searchParams.toString();
+  const query = buildFilterQuery(params);
   return requestJson<string[]>(
     `${API_BASE}/cco/clientes${query ? `?${query}` : ''}`,
+    { signal },
+  );
+}
+
+/**
+ * Parámetros opcionales para consultar servicios desde `public.glpi_sexp_ccoq_servicio`.
+ */
+export interface IFetchServiciosParams {
+  search?: string;
+  cliente?: string;
+  empresa_id?: number | '';
+  mostrarDeshabilitados?: boolean;
+  all?: boolean;
+}
+
+/**
+ * Obtiene los servicios desde `public.glpi_sexp_ccoq_servicio`, filtrados o en catálogo completo.
+ */
+export async function fetchServicios(
+  params: IFetchServiciosParams = {},
+  signal?: AbortSignal,
+): Promise<IServicio[]> {
+  const baseQuery = buildFilterQuery(params);
+  const searchParams = new URLSearchParams(baseQuery);
+  if (params.all) searchParams.set('all', 'true');
+  const query = searchParams.toString();
+  return requestJson<IServicio[]>(
+    `${API_BASE}/servicios${query ? `?${query}` : ''}`,
     { signal },
   );
 }
