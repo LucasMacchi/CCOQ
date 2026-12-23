@@ -277,7 +277,7 @@ export function App() {
       const link = document.createElement('a');
       const dateStamp = new Date().toISOString().slice(0, 10);
       link.href = url;
-      link.download = `centros-de-costo-${dateStamp}.csv`;
+      link.download = `CCO-${dateStamp}.csv`;
       document.body.appendChild(link);
       link.click();
       link.remove();
