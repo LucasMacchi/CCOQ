@@ -6,8 +6,10 @@ import {
   ParseIntPipe,
   Patch,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import { Response } from 'express';
 import { EditAuthGuard } from '../auth/guards/edit-auth.guard';
 import {
   ICcoListItem,
@@ -26,6 +28,22 @@ export class CcoController {
   @Get()
   findAll(@Query() query: QueryCcoDto): Promise<IPaginatedCcoResponse> {
     return this.ccoService.findAll(query);
+  }
+
+  /** Exporta a CSV todos los centros de costo que coinciden con los filtros activos. */
+  @Get('export')
+  async exportCsv(
+    @Query() query: QueryCcoDto,
+    @Res() res: Response,
+  ): Promise<void> {
+    const csv = await this.ccoService.exportCsv(query);
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="CCO-${dateStamp}.csv"`,
+    );
+    res.status(200).send(csv);
   }
 
   /** Obtiene la lista de nombres de clientes distintos filtrados por los parámetros activos. */

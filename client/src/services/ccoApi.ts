@@ -50,6 +50,38 @@ async function requestJson<T>(
 }
 
 /**
+ * Descarga en formato CSV todos los centros de costo que coinciden con los filtros y ordenamiento activos.
+ */
+export async function exportCcosCsv(
+  params: ICcoQueryParams,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const { page: _page, limit: _limit, ...filterParams } = params;
+  const query = buildFilterQuery(filterParams);
+  const response = await fetch(
+    `${API_BASE}/cco/export${query ? `?${query}` : ''}`,
+    { signal },
+  );
+
+  if (!response.ok) {
+    let message = `Error ${response.status} al exportar el CSV`;
+    try {
+      const body = (await response.json()) as { message?: string | string[] };
+      if (Array.isArray(body.message)) {
+        message = body.message.join(', ');
+      } else if (body.message) {
+        message = body.message;
+      }
+    } catch {
+      // Ignorar cuerpos de error que no son JSON
+    }
+    throw new ApiRequestError(message, response.status);
+  }
+
+  return response.blob();
+}
+
+/**
  * Consulta los centros de costo paginados aplicando los filtros y ordenamiento seleccionados.
  */
 export async function fetchCcos(

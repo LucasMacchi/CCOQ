@@ -1,4 +1,5 @@
 import ClearIcon from '@mui/icons-material/Clear';
+import DownloadIcon from '@mui/icons-material/Download';
 import FilterAltOffIcon from '@mui/icons-material/FilterAltOff';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import SearchIcon from '@mui/icons-material/Search';
@@ -8,6 +9,7 @@ import {
   Button,
   Checkbox,
   Chip,
+  CircularProgress,
   FormControl,
   FormControlLabel,
   Grid2,
@@ -32,8 +34,11 @@ interface ICcoFiltersBarProps {
   servicios: IServicio[];
   selectedServicioFallback?: IServicio;
   activeFilterCount: number;
+  exportingCsv: boolean;
+  canExport: boolean;
   onChange: <K extends keyof ICcoFilters>(key: K, value: ICcoFilters[K]) => void;
   onReset: () => void;
+  onExportCsv: () => void;
 }
 
 /**
@@ -47,8 +52,11 @@ export function CcoFiltersBar({
   servicios,
   selectedServicioFallback,
   activeFilterCount,
+  exportingCsv,
+  canExport,
   onChange,
   onReset,
+  onExportCsv,
 }: ICcoFiltersBarProps) {
   const hasMissingSelectedEmpresa =
     filters.empresa_id !== '' &&
@@ -83,16 +91,35 @@ export function CcoFiltersBar({
           )}
         </Stack>
 
-        <Button
-          size="small"
-          variant="outlined"
-          color="secondary"
-          startIcon={<FilterAltOffIcon />}
-          disabled={activeFilterCount === 0}
-          onClick={onReset}
-        >
-          Limpiar filtros
-        </Button>
+        <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap">
+          <Button
+            size="small"
+            variant="contained"
+            color="success"
+            startIcon={
+              exportingCsv ? (
+                <CircularProgress size={14} color="inherit" />
+              ) : (
+                <DownloadIcon />
+              )
+            }
+            disabled={!canExport || exportingCsv}
+            onClick={onExportCsv}
+          >
+            {exportingCsv ? 'Exportando...' : 'Descargar CSV'}
+          </Button>
+
+          <Button
+            size="small"
+            variant="outlined"
+            color="secondary"
+            startIcon={<FilterAltOffIcon />}
+            disabled={activeFilterCount === 0}
+            onClick={onReset}
+          >
+            Limpiar filtros
+          </Button>
+        </Stack>
       </Stack>
 
       <Grid2 container spacing={2}>

@@ -24,6 +24,7 @@ import {
 } from './services/authStorage';
 import {
   ApiRequestError,
+  exportCcosCsv,
   fetchCcos,
   fetchClientes,
   fetchCurrentEditUser,
@@ -76,6 +77,7 @@ export function App() {
   const [health, setHealth] = useState<IHealthStatus | null>(null);
 
   const [loading, setLoading] = useState<boolean>(false);
+  const [exportingCsv, setExportingCsv] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedItem, setSelectedItem] = useState<ICcoItem | null>(null);
   const [editingItem, setEditingItem] = useState<ICcoItem | null>(null);
@@ -260,6 +262,37 @@ export function App() {
     setFilters(INITIAL_FILTERS);
   };
 
+  /** Descarga un CSV con todos los centros de costo que coinciden con los filtros actuales. */
+  const handleExportCsv = async () => {
+    if (exportingCsv) return;
+    setExportingCsv(true);
+
+    try {
+      const blob = await exportCcosCsv({
+        ...filters,
+        sortBy,
+        sortOrder,
+      });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `centros-de-costo-${dateStamp}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.URL.revokeObjectURL(url);
+      setToastMessage('CSV descargado correctamente');
+    } catch (err) {
+      setError(
+        (err as Error).message ||
+          'No se pudo exportar el listado de centros de costo a CSV.',
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
   /** Cambia el campo o la dirección de ordenamiento de la tabla de centros de costo. */
   const handleSortChange = (field: CcoSortField) => {
     setPage(1);
@@ -399,8 +432,11 @@ export function App() {
                 : undefined
             }
             activeFilterCount={activeFilterCount}
+            exportingCsv={exportingCsv}
+            canExport={total > 0 && !loading}
             onChange={handleFilterChange}
             onReset={handleResetFilters}
+            onExportCsv={handleExportCsv}
           />
 
           <CcoTable
