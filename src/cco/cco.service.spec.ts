@@ -19,6 +19,7 @@ describe('CcoService', () => {
     select: jest.fn().mockReturnThis(),
     where: jest.fn().mockReturnThis(),
     getManyAndCount: jest.fn(),
+    getMany: jest.fn(),
     getRawMany: jest.fn(),
   };
 
@@ -172,6 +173,42 @@ describe('CcoService', () => {
       { servicioId: 4 },
     );
     expect(mockQb.orderBy).toHaveBeenCalledWith('servicio.nombre', 'ASC');
+  });
+
+  it('exports filtered CCO items as CSV without pagination', async () => {
+    mockQb.getMany.mockResolvedValueOnce([
+      {
+        cco_id: 10,
+        codigo: '10001',
+        des: 'ESC; NORMAL',
+        completo: 'Escuela "Normal"',
+        servicio_id: 3,
+        servicio: { servicio_id: 3, nombre: 'Limpieza' },
+        cliente: 'Ministerio',
+        localidad: 'Corrientes',
+        provincia: 'Corrientes',
+        empresa_id: 2,
+        empresa: { empresa_id: 2, nombre: 'SAMABE SA' },
+        habilitado: true,
+      },
+    ]);
+
+    const csv = await service.exportCsv({
+      empresa_id: 2,
+      sortBy: 'codigo',
+      sortOrder: 'ASC',
+    });
+
+    expect(mockQb.skip).not.toHaveBeenCalled();
+    expect(mockQb.take).not.toHaveBeenCalled();
+    expect(mockQb.andWhere).toHaveBeenCalledWith(
+      'cco.empresa_id = :empresaId',
+      { empresaId: 2 },
+    );
+    expect(csv.startsWith('\uFEFFID;Codigo;CCO Bejerman;')).toBe(true);
+    expect(csv).toContain(
+      '10;10001;"ESC; NORMAL";"Escuela ""Normal""";Limpieza;Ministerio;Corrientes;Corrientes;SAMABE SA;Si',
+    );
   });
 
   it('updates completo, servicio_id, localidad and provincia in updateDetails', async () => {

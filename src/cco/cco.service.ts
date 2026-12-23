@@ -59,10 +59,8 @@ export class CcoService {
     private readonly servicioRepo: Repository<Servicio>,
   ) {}
 
-  /** Consulta los centros de costo aplicando filtros combinables, ordenamiento y paginación. */
-  async findAll(query: QueryCcoDto): Promise<IPaginatedCcoResponse> {
-    const page = query.page ?? 1;
-    const limit = query.limit ?? 25;
+  /** Construye la consulta filtrada y ordenada reutilizable para listado y exportación CSV. */
+  private buildFilteredQuery(query: QueryCcoDto) {
     const sortBy = query.sortBy ?? 'codigo';
     const sortOrder = query.sortOrder ?? 'ASC';
 
@@ -74,8 +72,17 @@ export class CcoService {
     applyCcoFilters(qb, query);
 
     const sortColumn = SORT_COLUMN_MAP[sortBy] ?? SORT_COLUMN_MAP.codigo;
-    qb.orderBy(sortColumn, sortOrder)
-      .addOrderBy('cco.cco_id', 'ASC')
+    qb.orderBy(sortColumn, sortOrder).addOrderBy('cco.cco_id', 'ASC');
+
+    return qb;
+  }
+
+  /** Consulta los centros de costo aplicando filtros combinables, ordenamiento y paginación. */
+  async findAll(query: QueryCcoDto): Promise<IPaginatedCcoResponse> {
+    const page = query.page ?? 1;
+    const limit = query.limit ?? 25;
+
+    const qb = this.buildFilteredQuery(query)
       .skip((page - 1) * limit)
       .take(limit);
 
@@ -89,6 +96,56 @@ export class CcoService {
       limit,
       totalPages,
     };
+  }
+
+  /**
+   * Genera un archivo CSV (UTF-8 con BOM y separador ';') con todos los centros de costo
+   * que coinciden con los filtros y ordenamiento activos, sin paginación.
+   */
+  async exportCsv(query: QueryCcoDto): Promise<string> {
+    const rows = await this.buildFilteredQuery(query).getMany();
+    const items = rows.map((row) => this.mapEntityToItem(row));
+
+    const headers = [
+      'ID',
+      'Codigo',
+      'CCO Bejerman',
+      'Nombre completo',
+      'Servicio',
+      'Cliente',
+      'Localidad',
+      'Provincia',
+      'Empresa',
+      'Habilitado',
+    ];
+
+    const lines = items.map((item) =>
+      [
+        item.cco_id,
+        item.codigo,
+        item.des,
+        item.completo ?? '',
+        item.servicio_nombre ?? '',
+        item.cliente ?? '',
+        item.localidad ?? '',
+        item.provincia ?? '',
+        item.empresa_nombre ?? '',
+        item.habilitado ? 'Si' : 'No',
+      ]
+        .map((cell) => this.escapeCsvCell(cell))
+        .join(';'),
+    );
+
+    return '\uFEFF' + [headers.join(';'), ...lines].join('\r\n');
+  }
+
+  /** Escapa una celda para formato CSV separado por punto y coma. */
+  private escapeCsvCell(value: string | number): string {
+    const text = String(value);
+    if (/[;"\r\n]/.test(text)) {
+      return `"${text.replace(/"/g, '""')}"`;
+    }
+    return text;
   }
 
   /** Devuelve un único centro de costo por su ID interno. */
